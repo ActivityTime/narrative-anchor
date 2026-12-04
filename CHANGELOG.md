@@ -2,8 +2,28 @@
 
 本文件随每次发布追加一条，记录该次推送的变更项。
 
-> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.3.2`）；下方各条目按时间倒序记录变更。
+> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.3.3`）；下方各条目按时间倒序记录变更。
 
+## v1.3.3（2026-12-04 发布：开发测试脚本对齐现役 API，无运行时改动）
+
+### 修复（仅测试脚本，不涉及插件行为）
+- `tests/verify-settlement.mjs`：旧版 import 已删除的 `lib/settlement/index.js`
+  （`createAnchorSettlementProvider` 编排器在去补丁化后整体移除），脚本直接跑不起来。
+  改为验证现役链路：`createAnchorStrategy.handle`（read / submit + 三条校验）→
+  `applyAnchorSubmission` 落库 → `writeAnchor` 持久化，并核对 STM 轮号 / `meta.turn_count`
+  等于聊天楼层号、同层重生成不前进、跳层跟随。
+- `tests/test-memory-snapshot.mjs`：旧版捕获 `registerForegroundSection` 的 `buildSection`，
+  而该 API 在 v1.x 已换成官方 `turnSection`（只出当前状态/世界书），记忆快照改为
+  `llm/stream` 中间件现算后写入 `injection-state.pending`，由 `worldbookSource` 下一轮注入一次。
+  改为捕获真实 `llm/stream` 中间件，覆盖：LTM 逐条在场判定（缺席全文 / 在场 √）、
+  STM 满 5 轮冷却才补注、摘要已在上下文则跳过、全部 LTM 在场跳过 LTM 行、空 haystack 保守跳过。
+- 两个脚本改为清理真实落盘目录（`pluginDataDir()/anchors`），旧版清的是仓库内不存在的 `data/anchors`。
+
+### 变更
+- 首次把上述两个开发测试脚本纳入仓库（`tests/`；仓库 .gitignore 仍将 `scripts/` 视为本机发布脚本目录），可离线直接跑。
+
+### 不受影响
+- `lib/` 下所有运行时文件与本版无差异（v1.3.2 行为不变）。
 ## v1.3.2（2026-12-04 发布：轮次口径对齐聊天楼层号）
 
 ### 修复
