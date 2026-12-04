@@ -2,7 +2,26 @@
 
 本文件随每次发布追加一条，记录该次推送的变更项。
 
-> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.3.3`）；下方各条目按时间倒序记录变更。
+> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.3.5`）；下方各条目按时间倒序记录变更。
+
+## v1.3.5（2026-12-04 发布：已知情报条目关键词召回冷却）
+
+### 新增
+- `lib/worldbook-keyword-cooldown.js`：只统计 `worldbook-recalls` 审计里 `reason` 以 `keyword` 开头、且 ref 属于 session 池（`known_fact`）的**真实关键词注入**；被人工 force、bound 池、工具调用命中的条目不登记。
+- 新增配置项 `worldbookKeywordCooldown`（默认 `10`，`0` 关闭）。
+- 冷却期间条目不参与关键词激活，但仍留在世界书池内 —— 工具检索、常驻、人工 force 均不受影响。
+- 冷却**不因条目内容更新而解除**（不使用内容哈希 / `virtualEntryVersion` 做键）。
+- **上下文压缩后整体重置**：读取 `injection-state.postCompaction`，清空该会话冷却表并置 `clearedThrough` 水位，避免压缩前那条审计在重置后立刻回填。
+- `tests/test-wordbook-keyword-cooldown.mjs`：9 例覆盖登记范围、10 轮边界、`rounds=0` 关闭、压缩重置与重置后重新登记。
+
+### 实现说明
+官方池条目字段白名单不含冷却声明，故采用「冷却期内仅把 `keys` / `secondaryKeys` 临时置空」的方式：DSHT `keywordEvaluation` 以 `primary.length > 0` 判定命中，keys 为空即不被关键词激活。除 NA 自身 `plugin-data` 下的冷却状态文件外，不写任何聊天数据或运行时状态。
+
+## v1.3.4（2026-12-04 发布：记忆快照去重与 bound ref 归一）
+
+### 修复
+- `buildMemorySnapshot`：STM 按 `(turn, summary.trim())` 保留首条去重、LTM roots 按 id 去重，避免同层重复结算产生重复记忆行（实测 STM 7→6）。只影响快照文本，不改 `memory.stm` 落盘数据。
+- `normalizeRef`：补 `plugin:narrative-anchor/bound/` 命名空间分支（`bound_4_12` → `bound:4:12`），与前端 `lib/client.js` 对齐。纯归一化，不改变注入决策。
 
 ## v1.3.3（2026-12-04 发布：开发测试脚本对齐现役 API，无运行时改动）
 
