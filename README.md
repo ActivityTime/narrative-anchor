@@ -17,6 +17,7 @@ DSH-Tavern 插件：把每轮剧情沉淀为**大纲路线 + 当前状态 + 多�
 | `memory.stm[]` | 短期记忆：每轮 1 条（`title` + `summary`），**永远累积、不清空**；归并进 LTM 后打 `merged_into` 标记 |
 | `memory.ltm_tree` | 长期记忆（树形 `{ nodes, roots, next_id }`）：未合并 STM 累积到阈值（默认 7）→ 生成 depth=1 叶节点；同深度节点累积到阈值（默认 5）→ 归并为更高层节点；根节点过多时由程序兜底归并 |
 | `memory.ltm_snapshot` | LTM 快照 `{ content, turn }`，用于前台投影 |
+| `meta.turn_count` | 轮次口径（v1.3.2）：等于 DSHT 聊天楼层号（`chat.messages` 最后一条 assistant 的 `turn`）；面板「轮次」即此值，同层重生成 / 重试不前进 |
 | `memory.known_facts[]` | 已知情报，增量合并。**不注入前台正文**（省 token），需要时用 `narrative_anchor_read` 检索 |
 | `memory.foreshadow_library[]` | 伏笔库：字段保留，但**已暂停单独维护**，伏笔信息自然流入 STM |
 | `free_slots.list[]` | 自由栏位（v0.10.2）：与 `current_state` / `memory` 同级的自定义顶层字段 |
