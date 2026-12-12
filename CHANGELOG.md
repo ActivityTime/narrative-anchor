@@ -2,7 +2,37 @@
 
 本文件随每次发布追加一条，记录该次推送的变更项。
 
-> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.3.5`）；下方各条目按时间倒序记录变更。
+> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.3.9`）；下方各条目按时间倒序记录变更。
+
+## v1.3.9（2026-12-13 发布：世界书触发词读取与 DSHT 对齐）
+
+### 修复
+- **触发词字段按书格式分派**，与 DSHT `worldbook-resource.js` 的 `identifyDocument()` 完全一致：原生独立书（`entries` 为对象字典）读 `key` / `keysecondary`；卡内嵌或 `entries` 数组书读 `keys` / `secondary_keys`。此前 NA 统一 `keys` 优先，原生书里残留的旧 `keys` 会覆盖真实 `key`，造成「库里有但不触发、库里没有却触发」。
+- **二级触发词全链路补齐**：官方书预览、bound 绑定、临时书导入与 `worldbookEntries` 交付都读取并保留 `secondaryKeys`；此前完全不输出二级触发词。
+- **库列表启用数**：原生书改用 `disable !== true` 统计，不再把 `disable:true` 算作启用（此前 24 条停用条目中 20 条被误计）。
+- **卡内嵌书格式判定**：`character_book` 存在时一律按 embedded 语义读取，即使 `entries` 是对象字典也不会错读为原生字段。
+- 标题规则对齐宿主：`comment || name || 首个触发词`。
+
+### 验证
+- 以 DSHT 自身 `inspectWorldBookDocument()` 为基准逐条比对：外部绑定书 98 条、卡内嵌 102 条、bound 24 条、导入 41 条，主/二级触发词与启用态均为 0 差异；12 本独立书启用数与宿主 `enabledCount` 全等。
+
+## v1.3.8（2026-12-09 发布：关键词冷却登记竞态 + bound 条目每轮注入）
+
+### 修复
+- 关键词冷却登记改为扫描 `cleared < turn < current` 窗口内的全部召回审计，逐条登记、同一 id 取最大轮次；修复 v1.3.5 只读「mtime 最新一条」且要求 `turn < current` 导致真实注入几乎从不登记的问题。
+- bound 池交付副本剥离 `{{// … }}` 行内注释，避免被 DSHT 分类器判为动态条目而每轮注入；源世界书文件不改，语义宏（`{{getvar::}}` / `{{char}}` 等）原样保留。
+
+## v1.3.7（2026-12-05 发布：DSHT 3.5.0 / sqlite 兼容性修复）
+
+### 修复
+- 后台结算「按局选择的模型」在 sqlite 会话下读不到：新增 `readSqliteSelection()`，`sqliteCellValue()` 支持对象型 `inline`。
+- 外部世界书绑定读不到：`readExternalBindings()` 优先读 `dataRoot/.worldbook-bindings.json`，独立书路径兼容 `dataRoot` 与 `resources` 多种布局；卡匹配增加 basename 兜底。
+- sqlite 会话 `forkedFrom` 缺失导致支线族谱断链：解析并回填 `forkedFrom.sessionId`。
+
+## v1.3.6（2026-12-05 发布：format:3 / sqlite 会话官方世界书为空）
+
+### 修复
+- 新增 `readSqliteChatInfo()`：从 `chat.sqlite` 读取 `cardPath` / `cardName` / `sessionId` / `mode`；`readChatFromDisk()` 在无 `snapshots/` 时优先走 sqlite，再回退 block DAG。修复新版 sqlite 会话「官方世界书」整页为空。
 
 ## v1.3.5（2026-12-04 发布：已知情报条目关键词召回冷却）
 
