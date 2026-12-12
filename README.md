@@ -52,7 +52,34 @@ DSH-Tavern 插件：把每轮剧情沉淀为**大纲路线 + 当前状态 + 多�
   <img width="2560" height="1040" alt="image" src="https://github.com/user-attachments/assets/9732dac1-1c7e-4084-987f-380c56368a3d" />
 
 
-## 三、环境要求
+## 三、外部接口（Ext API v1，v1.4.0）
+
+NA 提供一个**仅监听 `127.0.0.1`** 的独立 HTTP 服务，供外部 AI / 其他插件受控读写 NA 数据，
+不再需要直接改 `anchors/*.json` 或会话世界书文件。
+
+- 默认启用；端口 `0`（系统分配），实际地址与 Token 写入
+  `plugin-data/narrative-anchor/ext-api.json`
+- 鉴权：`Authorization: Bearer <token>`（Token 首次启动生成，保存在同目录 `ext-api-token`）
+- 统一入口：`POST /v1/execute`，`{ command, sessionId, data, dryRun, confirm, expectedRev }`
+- 读：`snapshot.get` / `state.get` / `route.get` / `prompt.get` / `memory.*` / `worldbook.*`
+- 写：`state.patch` / `route.patch` / `prompt.set` / `memory.stm|ltm|fact.*` /
+  `worldbook.bind.*` / `worldbook.entry.*` / `worldbook.select.*` / `worldbook.import`
+- 并发保护：写操作可带 `expectedRev`；高风险文件写必须 `confirm:true`
+- 审计：`ext-api-audit.jsonl`（命令、会话、rev、结果、耗时、来源 IP，不记正文）
+
+CLI（`bin/na.mjs`，随插件安装）：
+
+```bash
+na health
+na snapshot --session <id>
+na state.patch --session <id> --data '{"location":"新地点"}'
+na memory.stm.add --session <id> --data '{"summary":"…","title":"…"}'
+na call worldbook.entry.update --session <id> --data @patch.json --dry-run
+```
+
+完整协议、命令参数与错误码见 [`docs/EXT_API.md`](docs/EXT_API.md)。
+
+## 四、环境要求
 
 - Node.js >= 18
 - **DSH >= 0.1.5-rc.1**；**已适配 DSH Desktop 3.0**（v3.0 安装器布局 + DSH runtime `0.2.1-rc.2` + session format v4）——需要宿主提供以下 plugin-api v2 能力：
@@ -65,7 +92,7 @@ DSH-Tavern 插件：把每轮剧情沉淀为**大纲路线 + 当前状态 + 多�
 
 > 未提供上述 API 的旧版宿主上，对应能力会静默跳过（不报错、不阻断正文）。
 
-## 四、安装
+## 五、安装
 
 NA 支持两条官方安装路径：**bundle 安装**（`dsh plugin add`，官方标准）与
 **folder-drop**（Tavern 的 `<data>/plugins/` 文件夹投放，DSHT 特有）。两者最终都通过
@@ -121,7 +148,7 @@ Tavern 会自动生成 `.tavern-entry.mjs` 守卫文件并在 profile patch 里�
 
 **不需要修改 DSH 源码，也没有"打补丁"这一步。**
 
-## 五、数据存放
+## 六、数据存放
 
 插件自持数据**不写在插件安装位置**（否则开发时在源码目录、发布时在 node_modules，升级即丢），
 而是自动落在 DSHT 用户数据区（两种安装布局，下方目录结构相同）：
@@ -154,7 +181,7 @@ Tavern 会自动生成 `.tavern-entry.mjs` 守卫文件并在 profile patch 里�
 - 不依赖盘符、安装路径、用户名或固定层级，Windows / macOS / Linux 行为一致；
 - 换机器、换盘、改目录名都无需改动任何代码。
 
-## 六、架构与注册面
+## 七、架构与注册面
 
 标准 DSH Cordis 插件，与 `dsh-tavern-plugin` 同级。注册方式均为官方 API：
 
@@ -183,7 +210,7 @@ Tavern 会自动生成 `.tavern-entry.mjs` 守卫文件并在 profile patch 里�
 
 > 数据区只存数据，日志一律落在桌面日志目录——便于随 DSHT 的日志清理一起管理。
 
-## 七、配置
+## 八、配置
 
 `cordis.yml` 中可配置（括号内为代码默认值）：
 
@@ -194,6 +221,9 @@ narrative-anchor:
   injectPosition: before-rules    # 注入位置，默认 before-rules；值含 'before' 即 before，否则 after
   debug: false               # 是否输出调试日志
   tavernDataRoot: ''         # 留空自动推导；仅在自动推导失败时手工指定用户数据根
+  extApiEnabled: true        # 外部接口开关（仅监听 127.0.0.1）
+  extApiPort: 0              # 0=系统分配；实际端口写入 ext-api.json
+  extApiToken: ''            # 留空则首次启动生成并保存到 ext-api-token
 ```
 
 除上述插件级配置外，还有两类运行时设置（通过 `getConfig` / `setConfig` 读写，保存在自持文件中）：
@@ -206,7 +236,7 @@ narrative-anchor:
   `blockBackgroundCompaction`（拦截后台压缩，**默认关**——勾选后才拦截）、
   `deleteBackgroundSessionOnBlock`（拦截命中时删除后台会话，默认开；仅拦截开启时生效）
 
-## 八、LLM 工具
+## 九、LLM 工具
 
 后台结算与前台检索共用这两个工具（定义见 `lib/settlement/strategies.js`）：
 
@@ -215,7 +245,7 @@ narrative-anchor:
 | `narrative_anchor_read` | 检索锚点记忆（LTM / 已知情报 / 伏笔）。后台结算中每轮最多 3 次 |
 | `narrative_anchor_submit` | 提交本轮锚点（`current_state` / `memory`）。提交即终止本轮结算循环，是最后一步 |
 
-## 九、HTTP API
+## 十、HTTP API
 
 统一前缀 `POST /api/narrative-anchor/<method>`，方法由路径分发。主要方法：
 
@@ -235,7 +265,7 @@ narrative-anchor:
 - **快捷输入**：`quickinput/list`、`quickinput/save`、`quickinput/delete`
 - **预设**：`preset/list`、`preset/addEntry`
 
-## 十、客户端 UI
+## 十一、客户端 UI
 
 侧边栏注册 5 个 tab（`order` 越小越靠前）：
 
@@ -261,6 +291,7 @@ narrative-anchor:
 - **关闭**：请求恢复原样，正文流正常运行。
 - **不影响前缀缓存**：只剥离拼在请求尾部的注入段（不在缓存前缀内），前置的 system / 常驻前缀 / 历史保持不动。
 
-## 十一、许可
+## 十二、许可
 
 MIT
+

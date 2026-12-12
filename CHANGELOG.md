@@ -2,7 +2,26 @@
 
 本文件随每次发布追加一条，记录该次推送的变更项。
 
-> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.3.9`）；下方各条目按时间倒序记录变更。
+> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.4.0`）；下方各条目按时间倒序记录变更。
+
+## v1.4.0（2026-10-24 发布：Ext API v1 + CLI）
+
+### 新增
+- **外部接口（Ext API v1）**：独立监听 `127.0.0.1`，插件自持 Bearer Token；发现文件 `plugin-data/narrative-anchor/ext-api.json`，Token 文件 `ext-api-token`。
+- **统一入口**：`POST /v1/execute`（或 `POST /v1/<command>`），支持 `expectedRev` 并发保护、`dryRun` 预览、`confirm` 高风险写保护、`requestId` 审计关联。
+- **读命令**：`snapshot.get`、`session.list`、`state.get`、`route.get`、`prompt.get`、`memory.get`、`memory.stm.list`、`memory.ltm.tree`、`memory.facts.list`、`worldbook.get`、`worldbook.library`、`worldbook.bind.list`、`worldbook.entry.list`。
+- **写命令**：`state.patch`、`route.patch`、`prompt.set/reset`、`memory.stm.*`、`memory.ltm.*`、`memory.fact.*`、`worldbook.bind.*`、`worldbook.entry.*`、`worldbook.select.*`、`worldbook.import`。
+- **CLI**：`bin/na.mjs`（`na health|snapshot|state.patch|memory.stm.add|call …`），自动读取发现文件，支持 `--dry-run / --confirm / --expected-rev`。
+- **审计**：`ext-api-audit.jsonl`，超过 5MB 轮转，不记录正文。
+
+### 修复/加固
+- `prompt.reset` 改为删除键回落默认值（布尔默认值不全是 `false`，此前 `deleteBackgroundSessionOnBlock` 会被错误写成 `false`）。
+- `worldbook.entry.update` 的 `scope=bound|official` 支持 `dryRun`（无需 confirm），真正落盘仍需 `confirm:true`。
+- 同会话 Ext API 写操作串行化，避免 read-modify-write 互相覆盖。
+- Ext API 取会话只接受精确匹配，禁用“单会话兜底”，避免外部请求写错角色卡/世界书。
+
+### 验证
+- `node --check` 全部通过；临时会话端到端测试覆盖鉴权 401、CRUD、dryRun、REV_CONFLICT、CLI 四个命令。
 
 ## v1.3.9（2026-12-13 发布：世界书触发词读取与 DSHT 对齐）
 
