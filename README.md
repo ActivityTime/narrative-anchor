@@ -52,20 +52,22 @@ DSH-Tavern 插件：把每轮剧情沉淀为**大纲路线 + 当前状态 + 多�
   <img width="2560" height="1040" alt="image" src="https://github.com/user-attachments/assets/9732dac1-1c7e-4084-987f-380c56368a3d" />
 
 
-## 三、外部接口（Ext API v1，v1.4.0）
+## 三、外部接口（Ext API v1，v1.5.0）
 
-NA 提供一个**仅监听 `127.0.0.1`** 的独立 HTTP 服务，供外部 AI / 其他插件受控读写 NA 数据，
-不再需要直接改 `anchors/*.json` 或会话世界书文件。
+NA 把外部接口挂到 DSHT 宿主的 `webServer` 上（前缀 `/narrative-anchor/ext`），**不自建监听、不占额外端口**——
+DSHT 在跑，接口就在。供外部 AI / 其他插件受控读写 NA 数据，不再需要直接改 `anchors/*.json` 或会话世界书文件。
 
-- 默认启用；端口 `0`（系统分配），实际地址与 Token 写入
-  `plugin-data/narrative-anchor/ext-api.json`
+- 默认启用；挂载后地址与 Token 写入 `plugin-data/narrative-anchor/ext-api.json`（`transport: host-webserver`）
+- 路径刻意放在 `/api` 之外：宿主只对 `/api` 与前端索引做会话鉴权，自定义前缀路由由插件自己鉴权
 - 鉴权：`Authorization: Bearer <token>`（Token 首次启动生成，保存在同目录 `ext-api-token`）
-- 统一入口：`POST /v1/execute`，`{ command, sessionId, data, dryRun, confirm, expectedRev }`
+- 统一入口：`POST /narrative-anchor/ext/v1/execute`，`{ command, sessionId, data, dryRun, confirm, expectedRev }`
 - 读：`snapshot.get` / `state.get` / `route.get` / `prompt.get` / `memory.*` / `worldbook.*`
 - 写：`state.patch` / `route.patch` / `prompt.set` / `memory.stm|ltm|fact.*` /
   `worldbook.bind.*` / `worldbook.entry.*` / `worldbook.select.*` / `worldbook.import`
 - 并发保护：写操作可带 `expectedRev`；高风险文件写必须 `confirm:true`
 - 审计：`ext-api-audit.jsonl`（命令、会话、rev、结果、耗时、来源 IP，不记正文）
+- 远程访问：经 dsh-pocket（`http://<局域网IP>:3081`）时是**两层凭证**——pocket 的 PIN（`?token=<PIN>`）
+  + NA 的 Bearer Token；CLI 用 `--url http://<IP>:3081 --pin <PIN>` 即可
 
 CLI（`bin/na.mjs`，随插件安装）：
 
@@ -221,8 +223,8 @@ narrative-anchor:
   injectPosition: before-rules    # 注入位置，默认 before-rules；值含 'before' 即 before，否则 after
   debug: false               # 是否输出调试日志
   tavernDataRoot: ''         # 留空自动推导；仅在自动推导失败时手工指定用户数据根
-  extApiEnabled: true        # 外部接口开关（仅监听 127.0.0.1）
-  extApiPort: 0              # 0=系统分配；实际端口写入 ext-api.json
+  extApiEnabled: true        # 外部接口开关（挂载到宿主 /narrative-anchor/ext）
+  extApiPort: 0              # 【已废弃】v1.5.0 起不再自建端口，此项无效
   extApiToken: ''            # 留空则首次启动生成并保存到 ext-api-token
 ```
 

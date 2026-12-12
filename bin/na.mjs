@@ -2,7 +2,8 @@
 /**
  * Narrative Anchor Ext API CLI
  *
- * 通过插件自持的 Ext API（127.0.0.1 + Bearer Token）读写 NA 数据。
+ * 通过挂在 DSHT 宿主上的 Ext API（/narrative-anchor/ext + Bearer Token）读写 NA 数据。
+ * 不自建端口；DSHT 在跑，接口就在。
  * 不直接改 JSON 文件；所有写操作走 NA 数据层与审计。
  *
  * 用法：
@@ -37,7 +38,8 @@ const HELP = `narrative-anchor ext CLI
 参数:
   --session <id>          会话 ID
   --data <json|@file>     命令参数（JSON 或 JSON 文件）
-  --url <url>             覆盖发现文件中的地址
+  --url <url>             覆盖地址（可只写 http://127.0.0.1:3081，会自动补 /narrative-anchor/ext；可带 ?token=）
+  --pin <pin>             dsh-pocket 访问密码（等价于在每个请求上追加 ?token=<pin>）
   --token <token>         覆盖发现文件中的 Token
   --discovery <path>      指定 ext-api.json
   --dry-run               只校验并预览，不落盘
@@ -58,7 +60,7 @@ function fail(message) {
 function parseArgs(argv) {
   const flags = { _: [] }
   const valueFlags = new Set([
-    'session', 'data', 'url', 'token', 'discovery', 'expected-rev', 'request-id',
+    'session', 'data', 'url', 'token', 'pin', 'discovery', 'expected-rev', 'request-id',
     'actor', 'timeout', 'key', 'value'
   ])
   for (let i = 0; i < argv.length; i++) {
@@ -92,17 +94,47 @@ function discoveryCandidates(explicit) {
   return out
 }
 
+function splitExplicitUrl(url) {
+  const raw = String(url || '').trim()
+  if (!raw) return { url: '', query: '' }
+  let parsed
+  try {
+    parsed = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : `http://${raw}`)
+  } catch (err) {
+    fail(`--url 不是合法地址: ${raw}\n${err.message}`)
+  }
+  let path = parsed.pathname.replace(/\/+$/, '')
+  if (!/\/narrative-anchor\/ext$/.test(path)) path = path + '/narrative-anchor/ext'
+  return {
+    url: `${parsed.protocol}//${parsed.host}${path}`,
+    query: parsed.search.replace(/^\?/, '')
+  }
+}
+
+function withPinQuery(query, pin) {
+  const p = String(pin || '').trim()
+  if (!p) return query || ''
+  const params = new URLSearchParams(query || '')
+  params.set('token', p)
+  return params.toString()
+}
+
 function readDiscovery(flags) {
-  if (flags.url && flags.token) return { url: flags.url.replace(/\/+$/, ''), token: flags.token }
+  if (flags.url && flags.token) {
+    const parts = splitExplicitUrl(flags.url)
+    return { url: parts.url, token: flags.token, query: withPinQuery(parts.query, flags.pin) }
+  }
   const candidates = discoveryCandidates(flags.discovery)
   for (const file of candidates) {
     try {
       if (!existsSync(file)) continue
       const info = JSON.parse(readFileSync(file, 'utf-8'))
       if (!info?.url || !info?.token) continue
+      const parts = flags.url ? splitExplicitUrl(flags.url) : { url: info.url.replace(/\/+$/, ''), query: '' }
       return {
-        url: (flags.url || info.url).replace(/\/+$/, ''),
+        url: parts.url,
         token: flags.token || info.token,
+        query: withPinQuery(parts.query, flags.pin),
         discovery: file
       }
     } catch { /* 尝试下一个候选 */ }
@@ -134,7 +166,8 @@ async function request(flags, method, path, body) {
   const timeout = Number(flags.timeout) > 0 ? Number(flags.timeout) : 30000
   const timer = setTimeout(() => controller.abort(), timeout)
   try {
-    const res = await fetch(flags._url + path, {
+    const qs = flags._query ? (path.includes('?') ? '&' : '?') + flags._query : ''
+    const res = await fetch(flags._url + path + qs, {
       method,
       headers: {
         'Authorization': `Bearer ${flags._token}`,
@@ -147,6 +180,14 @@ async function request(flags, method, path, body) {
     const text = await res.text()
     let json
     try { json = JSON.parse(text) } catch { json = { ok: false, code: 'INTERNAL', message: text } }
+    // pocket 的 401 是它自己的 {"error":"unauthorized"}，不是 NA 的应答。
+    if (json && json.ok === undefined && json.error === 'unauthorized') {
+      json = {
+        ok: false,
+        code: 'PIN_REQUIRED',
+        message: 'dsh-pocket 拒绝访问：PIN 缺失或错误（用 --pin <访问密码>，或 --url 带 ?token=<PIN>）'
+      }
+    }
     return { status: res.status, json }
   } catch (err) {
     if (err.name === 'AbortError') fail(`请求超时（${timeout}ms）`)
@@ -177,6 +218,7 @@ async function main() {
   const discovery = readDiscovery(flags)
   flags._url = discovery.url
   flags._token = discovery.token
+  flags._query = discovery.query
 
   if (command === 'health' || command === 'commands') {
     const path = command === 'health' ? '/v1/health' : '/v1/commands'

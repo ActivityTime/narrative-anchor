@@ -2,7 +2,30 @@
 
 本文件随每次发布追加一条，记录该次推送的变更项。
 
-> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.4.0`）；下方各条目按时间倒序记录变更。
+> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.5.0`）；下方各条目按时间倒序记录变更。
+
+## v1.5.0（2026-12-13 发布：Ext API 挂载到宿主 webServer）
+
+### 变更
+- **不再自建 HTTP 服务**：删除 `http.createServer` 与 `start()/stop()`，Ext API 改为 `ctx.webServer.register({kind:'prefix', path:'/narrative-anchor/ext'})` 的前缀路由，复用 DSHT 已在跑的端口，不新增监听。
+- **路径放在 `/api` 之外**：宿主只对 `/api` 与前端索引做浏览器会话认证，自定义前缀路由由插件自行鉴权——仍用 NA 自持 Bearer Token，不依赖每次启动都变的宿主 launch token。
+- **发现文件**新增 `transport: "host-webserver"` 与 `basePath`，`url` 直接给出完整可访问地址（含前缀）。
+- **`extApiPort` 标记废弃**：保留字段仅为兼容旧配置，值不再生效。
+- **经 dsh-pocket 可达**：pocket 单上游转发模型下，`http://<局域网IP>:3081/narrative-anchor/ext/...` 可直接访问；两层凭证 = pocket PIN（`?token=<PIN>`）+ NA Bearer Token。
+
+### 新增
+- `Origin` 同源校验：带 `Origin` 且非同源/非 loopback 时返回 `403 FORBIDDEN`，挡住浏览器跨站调用。
+- CLI `--pin <PIN>`：自动把 pocket 访问密码追加为每个请求的 `?token=`；`--url` 支持内嵌 query。
+- CLI 识别 pocket 的裸 `{"error":"unauthorized"}`，翻译为 `PIN_REQUIRED` 并提示用法。
+
+### 兼容性
+- 命令集、请求/响应格式、错误码、`rev`、`dryRun`/`confirm`、会话写串行化、审计格式全部不变。
+- 唯一不兼容点：硬编码 v1.4.0 随机端口地址的调用方需改用发现文件或宿主地址 + 前缀。
+
+### 验证
+- `node --check` 三个改动文件通过；模拟宿主端到端覆盖发现文件、CLI、鉴权、Origin 403、前缀边界。
+- 真机重启后：旧端口 58492 消失，`ext-api.json` 写为 `host-webserver`，`127.0.0.1:60326/narrative-anchor/ext/v1/health` 返回 200。
+- 经 `http://192.168.1.76:3081` + PIN：health 200、`/v1/commands` 返回 37 个命令、`POST /v1/execute`（`state.get`）正常、`state.patch --dry-run` 正常；无 PIN 401、有 PIN 无 NA Token 401、错 PIN 明确报错。
 
 ## v1.4.0（2026-10-24 发布：Ext API v1 + CLI）
 
