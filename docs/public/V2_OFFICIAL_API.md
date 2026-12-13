@@ -23,11 +23,16 @@ DSHT 官方更新至 plugin-api v2（2.5.0 / 3100d223）后，将叙事锚定（
 | `registerMessageProjection`（branch-note：分支提示 system 注入） | L784-805 | —（同上） | ⛔ 保留补丁 |
 | `registerSessionWorldbookMerger`（会话世界书并入原生召回 view.entries/forceRefs） | L903-957 | —（官方 worldbookSource 为插件条目池，非文件级并入；且不消费 selection/forceRefs 语义） | ⛔ 保留补丁 |
 
+> **2026-12-13 更新（DSHT 3.6.0）**：宿主 `domain/settlement-run.js` 的 `runSettlementEngine`
+> 只在存在官方 MVU target 时启动结算；`plugin-api.js` 的 `replaceSettlement` 已无任何调用方
+> （仅定义与导出）。因此非 MVU 卡改为官方 `tavern.settlementTask({ phase: 'after' })` 独立结算，
+> `replaceSettlement` 注册保留为旧宿主兼容。详见 `docs/internal/非MVU独立结算-结算任务挂载.md`。
+
 ## 三、新增文件
 
 - `lib/settlement/official-v2.js` —— 官方 API 适配层：
   - `createOfficialSettlement({ config, ctx, tavern })` → `{ settle, tools, protocol }`
-  - `settle`：非 MVU 卡结算接管。读自持锚点 → 组结算提示（协议+快照+正文）→ `ctx.llm.stream` 单次结构化输出提交 JSON → `createAnchorStrategy.handle` 校验 → `applyAnchorSubmission` 落库（自持文件唯一权威）→ STM 合成 posture 返回。**提交成功即返回 = "锚点提交即终止"**；抛错/无模型/超时 → 官方自动退回自己的结算。
+  - `settle`：非 MVU 卡结算（旧宿主经 `replaceSettlement`，DSHT 3.6.0+ 经 `settlementTask` 的 after 阶段，共用同一实现）。读自持锚点 → 组结算提示（协议+快照+正文）→ `ctx.llm.stream` 单次结构化输出提交 JSON → `createAnchorStrategy.handle` 校验 → `applyAnchorSubmission` 落库（自持文件唯一权威）→ STM 合成 posture 返回。**提交成功即返回 = "锚点提交即终止"**；抛错/无模型/超时 → 旧宿主会自动退回官方结算。
   - `tools`：`settlementTool` 注册项 ×2（read/submit），供官方 MVU 结算任务调用，提交即落库。
   - `protocol`：`settlementSection` 文本函数（协议 + LTM 动态提示）。
 

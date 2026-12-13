@@ -24,10 +24,15 @@ DSH-Tavern 插件：把每轮剧情沉淀为**大纲路线 + 当前状态 + 多�
 
 ## 二、子系统
 
-- **后台结算**：非 MVU 卡走 `replaceSettlement`（单次结构化输出提交）；MVU 卡走 `settlementTool`。
-  两条路径的上下文来源不同：`replaceSettlement` 直接带完整注入块；纯工具注入路径
-  （MVU 官方结算 / 官方兜底）则经官方 `settlementSection` 拿到**四段上下文**——
-  锚点快照 / LTM 动态提示 / 自由栏位注入后台 / 后台指导。
+- **后台结算**：
+  - **非 MVU 卡**（v1.6.0 起）：走官方 `tavern.settlementTask`（`phase: 'after'`）的
+    **独立结算**——DSHT 3.6.0 的 `runSettlementEngine` 只在存在官方 MVU target 时启动结算，
+    `replaceSettlement` 已无调用方，非 MVU 卡原先无人结算。独立结算由 NA 的后台子 Agent
+    产出锚点、STM/LTM 与当前状态；本局设置「非 MVU 卡后台结算」可关闭。
+  - **MVU 卡**：官方 MVU 结算自管，NA 只以 `settlementTool`（read/submit）参与，链路不变。
+  - **旧宿主兼容**：仍注册 `replaceSettlement`；同一轮已有锚点提交时独立结算自动跳过。
+  - 上下文来源：独立结算直接带完整注入块；纯工具注入路径（MVU 官方结算）经官方
+    `settlementSection` 拿到**四段上下文**——锚点快照 / LTM 动态提示 / 自由栏位注入后台 / 后台指导。
 - **会话临时世界书**（`session-worldbook.js`）：按会话增删条目、绑定到官方世界书、
   导入/导出（SillyTavern 字典格式）、旁白条目（sideline）同步。
 - **官方世界书**（`official-worldbook.js`）：读取 DSHT 世界书、召回审计与历史、
@@ -85,7 +90,8 @@ na call worldbook.entry.update --session <id> --data @patch.json --dry-run
 
 - Node.js >= 18
 - **DSH >= 0.1.5-rc.1**；**已适配 DSH Desktop 3.0**（v3.0 安装器布局 + DSH runtime `0.2.1-rc.2` + session format v4）——需要宿主提供以下 plugin-api v2 能力：
-  - `tavern.replaceSettlement` / `tavern.settlementTool`（后台结算）
+  - `tavern.settlementTask`（非 MVU 独立结算，DSHT 3.6.0+） / `tavern.replaceSettlement`（旧宿主兼容）
+  - `tavern.settlementTool`（MVU 结算参与）
   - `tavern.worldbookEntries`（世界书条目注入）
   - `tavern.turnSection` / `tavern.promptSection`（前台注入）
   - `tavernUi.registerStartGroup`（开始页分组）、`betterSidebar`（侧边栏）
@@ -192,7 +198,8 @@ Tavern 会自动生成 `.tavern-entry.mjs` 守卫文件并在 profile patch 里�
 | 前台当前状态注入 | `tavern.turnSection` |
 | 常驻世界书前缀 | `tavern.promptSection` |
 | 世界书条目 | `tavern.worldbookEntries`（条目池，覆盖官方召回 / 后台结算 / 候选全路径） |
-| 后台结算（非 MVU） | `tavern.replaceSettlement` |
+| 后台结算（非 MVU） | `tavern.settlementTask`（after 阶段；DSHT 3.6.0+） |
+| 后台结算（旧宿主兼容） | `tavern.replaceSettlement` |
 | 后台结算（MVU） | `tavern.settlementTool` |
 | 结算说明段落（纯工具注入路径的上下文） | `tavern.settlementSection` |
 | 前台/后台流投影 | `ctx.on('llm/stream')` |
@@ -230,8 +237,14 @@ narrative-anchor:
 
 除上述插件级配置外，还有两类运行时设置（通过 `getConfig` / `setConfig` 读写，保存在自持文件中）：
 
-- **会话级**（`anchors/<sid>.json` 的 `meta.settings`）：`enabled`、`maxSTMLength`、
+- **会话级**（`anchors/<sid>.json` 的 `meta.settings`）：`enabled`、`settle_enabled`、`settle_owner`、`maxSTMLength`、
   `injectPosition`、`projectionReplace`、`skipAllPresentLtm`、`backgroundGuide`
+  - `enabled === false`（总开关关闭）时 NA **对游玩零介入**：不注入当前状态/常驻世界书/LTM/STM、
+    不做请求投影、不投放会话与绑定世界书条目、不注册前台工具、不跑后台结算；
+    数据面（侧边栏、HTTP/Ext API）仍可读写已有数据。详见
+    `docs/internal/总开关语义-关闭后零介入.md`。
+  - `settle_enabled === false` 只撤掉 NA 参与后台结算的提示词段落与 `narrative_anchor_read` / `narrative_anchor_submit` 工具；
+    Tavern 官方的 MVU 结算仍照常运行、变量照常更新。非 MVU 卡没有官方结算引擎，关闭后本局不结算。
 - **全局级**（`global.json`）：`settlePersona`（结算人格）、`settleTaskPrompt`（结算任务提示词）、
   `stripForegroundFrame`（**剔除前台帧**，默认关——开启后游玩正文请求剥离前台帧与常驻段，
   保留世界书区与 skill catalog）、
