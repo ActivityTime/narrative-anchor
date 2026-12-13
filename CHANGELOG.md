@@ -2,7 +2,25 @@
 
 本文件随每次发布追加一条，记录该次推送的变更项。
 
-> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.5.0`）；下方各条目按时间倒序记录变更。
+> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.5.1`）；下方各条目按时间倒序记录变更。
+
+## v1.5.1（2026-12-13 发布：公开文档随包分发）
+
+### 新增
+- **`docs/public/` 随包发布**：7 篇对外文档进入仓库与 npm `files` 白名单——`EXT_API.md`、`V2_OFFICIAL_API.md`、`005-official-plugin-api-and-settlement-analysis.md`、`ANCHOR_V2_DESIGN.md`、`DATA_DIRS_AND_CONTEXT_OPTS.md`、`TESTING.md`、`DEVELOPMENT_PITFALLS.md`。
+- 安装后即可在 `node_modules/narrative-anchor/docs/public/` 读到接口协议与设计说明，不再依赖本机开发目录。
+
+### 变更
+- `docs/` 拆为 `public/` 与 `internal/`：`.gitignore` 改为只排除 `docs/internal/`；`package.json` → `files` 增加 `docs/public/`。
+- `GET /v1/commands` 的 `docs` 字段改为 `docs/public/EXT_API.md`，README 链接同步更新——该路径在发布包中真实存在。
+- `sync-from-dev.mjs` 新增步骤 3.5，发布同步时自动复制 `docs/public/`。
+
+### 脱敏
+- 公开文档移除本机绝对路径（改为 `<DSH_HOME>` / `<DSHT>` / `<DSHT 安装目录>` 占位）、内网地址（改为 `<局域网IP>`）、私人角色卡文件名与角色名。
+
+### 验证
+- 7 篇公开文档与正本逐字节 SHA256 一致；扫描确认无绝对路径、内网 IP、令牌、私人角色名。
+- `node --check` 覆盖 `lib/ext-api.js`、`lib/index.js`、`lib/turn-state.js`、`bin/na.mjs` 全部通过。
 
 ## v1.5.0（2026-12-13 发布：Ext API 挂载到宿主 webServer）
 

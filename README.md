@@ -79,7 +79,7 @@ na memory.stm.add --session <id> --data '{"summary":"…","title":"…"}'
 na call worldbook.entry.update --session <id> --data @patch.json --dry-run
 ```
 
-完整协议、命令参数与错误码见 [`docs/EXT_API.md`](docs/EXT_API.md)。
+完整协议、命令参数与错误码见 [`docs/public/EXT_API.md`](docs/public/EXT_API.md)。
 
 ## 四、环境要求
 
