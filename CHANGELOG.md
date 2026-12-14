@@ -2,7 +2,18 @@
 
 本文件随每次发布追加一条，记录该次推送的变更项。
 
-> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.6.3`）；下方各条目按时间倒序记录变更。
+> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.6.4`）；下方各条目按时间倒序记录变更。
+
+## v1.6.4（2026-12-14 发布：修复新装 / 未保存配置时的启动崩溃）
+
+### 修复
+- **启动崩溃**：宿主在「新装插件、尚无保存配置」场景会以 `config = undefined` 调用 `apply(ctx, config)`，原实现直接 `config.debug` 裸访问，抛出 `TypeError: Cannot read properties of undefined (reading 'debug')`，插件加载失败（面板显示「加载失败 / 启动失败」）。
+- `apply` 入口增加配置缺失兜底：`config` 不是对象时回落到 Schema 默认值 `Config['~standard'].validate({}).value`，若该调用异常再退 `{}`；已有配置的实例行为不变。
+
+### 验证
+- 真实复现：`apply({}, undefined)` 修复前抛出 `reading 'debug'`；修复后该异常消失，执行继续推进到后续 `ctx` 调用。
+- `Config['~standard'].validate({})` 返回完整默认值，兜底不丢 `injectPosition: 'before-rules'`、`worldbookKeywordCooldown: 10`、`extApiEnabled: true` 等默认项。
+- `node --check lib/index.js` 在开发副本与发布副本均通过。
 
 ## v1.6.3（2026-12-13 发布：本局结算开关按注入面收窄）
 
