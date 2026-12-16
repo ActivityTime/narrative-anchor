@@ -2,7 +2,25 @@
 
 本文件随每次发布追加一条，记录该次推送的变更项。
 
-> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.6.4`）；下方各条目按时间倒序记录变更。
+> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.6.5`）；下方各条目按时间倒序记录变更。
+
+## v1.6.5（2026-12-16 发布：修复审计 issue #3–#7，不改变既有功能逻辑）
+
+### 修复
+- **#3-1 `official-worldbook.js` 字段重赋值**：`readBlockDAGChatInfo` 中 `const headBlock` 被二次赋值致 `TypeError` 被外层吞掉，format:1 会话读取 `cardPath` / `cardName` 永久失败 → 改 `let`。
+- **#3-2 内嵌世界书读写口径不一致**：`locateOfficialEntry` 的 embedded 分支改传 `readEntries(raw, true)`，与读取侧一致，避免字典型卡内嵌书字段错位（`disable`/`enabled`、`key`/`keys`）。
+- **#3-3 free_slots 下标无上界**：新增导出 `FREE_SLOTS_MAX_INDEX = Number.MAX_SAFE_INTEGER` 与 `normalizeFreeSlotIndex()`（非有限/负数归 0、向下取整、夹到正整数安全上界），normalize / merge / 落库三处统一调用，防止超大下标 `while (length <= idx) push()` 撑爆锚点 JSON；不引入业务性数值上界。
+- **#3-4 `ext-api.js` 畸形 URL 抛 URIError**：`decodeURIComponent` 移入 try/catch，失败返回 `400 INVALID_ARGUMENT`（「路径编码非法」）。
+- **#4-1 `/narrative-anchor/ext` 路由鉴权**：`webServer.register` 增加 `auth: 'anonymous'`，避免宿主默认 required 拦截全部外部调用；`/api/narrative-anchor` 保持原状。
+- **#4-2 已停用的 `ui.registerStageView`**：移除 `client.js` 中该 `ctx.effect` 注册调用（不再产生宿主停用警告）；`NaStageView` / `NaStageScene` 等自绘组件保留未删。
+- **#5 `pruneDeletedSessions` 清理路径错误**：去掉多写的 `session-` 前缀并对 sessionId 归一化（`[^\w-] → _`），与 `data-store.js` / `session-worldbook.js` 的 `fileFor` 规则一致；同时把死分支数据文件清理补进第一段循环（此前分支条目已被移出注册表，第二段取不到 sid，导致清理实际不执行）。
+- **#7 模块顶层固化插件数据目录**：`data-store.js`、`quick-inputs.js`、`persona.js`、`persona-mask.js`、`session-worldbook.js`、`worldbook-combos.js`、`family.js` 的顶层路径常量改为惰性函数，在 `config.tavernDataRoot` 注入之后再解析；`paths.js` 的 `setTavernDataRoot` 在数据根变化时清空 `pluginDataDirCache` / `dataDirCache`。
+- **#6 无代码改动**：对 DSH NEXT 内核 0.3.0-rc.2 + 社区桌面客户端核对结论为「无接口级不兼容」，已在 issue 中回复说明。
+
+### 验证
+- 全部 `lib/**/*.js` 通过 `node --check`（0 失败）。
+- 回归测试：`scripts/test-memory-snapshot.mjs` 11/11、`scripts/test-wordbook-keyword-cooldown.mjs` 20/20、`test-v0.8.0-core.mjs` 61/61 通过（测试自身改为先注入数据根再写锚点，匹配 #7 的惰性路径行为）。
+- 新增临时验证：`normalizeFreeSlotIndex` 边界值 5 项通过；数据根切换后 `pluginDataDir`/锚点/combos/masks 落入新目录 6 项通过；`pruneDeletedSessions` 清理含特殊字符的死支线锚点与世界书、不误删存活会话 5 项通过。
 
 ## v1.6.4（2026-12-14 发布：修复新装 / 未保存配置时的启动崩溃）
 

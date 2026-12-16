@@ -46,6 +46,8 @@ const anchor = {
     known_facts: [{ entry: '地图', summary: '酒馆位于城东。' }]
   }
 }
+// 先注入数据根再写锚点（issue #7 后路径为惰性解析，写入与后续读取必须落在同一数据根）
+resolveTavernDataRoot(undefined, [dataRoot]) // 预热模块级缓存，避免 apply 内其他 effect 先缓存错值
 writeAnchor(sid, anchor)
 
 // mock ctx：捕获真实的 llm/stream 中间件（记忆快照在工作台/主 Agent 请求上被跳过）
@@ -55,7 +57,6 @@ const ctx = {
   on: (event, fn) => { if (event === 'llm/stream') streamHandlers.push(fn); return () => {} },
   get: () => undefined
 }
-resolveTavernDataRoot(undefined, [dataRoot]) // 预热模块级缓存，避免 apply 内其他 effect 先缓存错值
 apply(ctx, { tavernDataRoot: dataRoot, debug: false })
 if (streamHandlers.length === 0) { console.log('❌ 未捕获 llm/stream 中间件'); process.exit(1) }
 
