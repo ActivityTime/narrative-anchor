@@ -4,6 +4,21 @@
 
 > 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.6.5`）；下方各条目按时间倒序记录变更。
 
+## v1.6.6（2026-12-17 发布：修复审计 issue #8–#10，安全加固，不改变既有功能逻辑）
+
+### 修复
+- **#8 绑定世界书来源路径穿越（CWE-22）**：`paths.js` 新增 `isWithinDir(base, target)`（含 base 自身，按路径分隔符边界判定，避免同级前缀目录被误判为子目录）与 `resolveResourcePath(root, relPath)`（空串或含 `\0` 返回 `null`；反斜杠统一为 `/`；拒绝 POSIX 绝对路径与 `//` 开头 UNC；拒绝 `C:` 类盘符；拒绝任一 `..` 段；过滤空段与 `.` 段；最终复核落点在 `<root>/resources` 之下，非法一律返回 `null`）。
+- `session-worldbook.js` 的 `readBoundWorldbookDocument` / `writeBoundWorldbookDocument` 共 4 处来源（embedded `cardPath` 与 standalone `path` 的读、写）全部改走 `resolveResourcePath`，越界直接放弃读写。
+- `index.js` 的 `worldbook/import` 入口对 `cardPath` / `path` 再加一道 `resolveResourcePath` 收口，非法来源返回 400。
+- `official-worldbook.js` 角色卡候选路径改用 `isWithinDir(join(dataRoot, 'resources'), candidate)` 过滤，越界候选跳过。
+- **#9 `dryRun` 仍写盘锚点**：`ext-api.js` 的 `cmdWorldbookEntryUpdate` 把 `if (body.dryRun === true) return { data: { dryRun: true, entry: target } }` 提到 `known_fact` 锚点反向同步（`readAnchor` / `writeAnchor`）之前，`dryRun` 只返回预览、不再产生持久化副作用；删除原先位于同步之后的重复早退。
+- **#10 命令白名单原型属性绕过**：`ext-api.js` 中 `const handler = commands[command]` 改为 `Object.hasOwn(commands, command) ? commands[command] : undefined`，并新增命令名字符白名单 `^[A-Za-z0-9][A-Za-z0-9._-]*$`；`toString` / `constructor` / `valueOf` / `__proto__` 等原型属性名不再命中，非注册命令统一返回 400 `UNSUPPORTED`。
+
+### 验证
+- 5 个改动文件 `node --check` 全部通过。
+- 回归测试：`tests/test-memory-snapshot.mjs` 11/11、`tests/test-wordbook-keyword-cooldown.mjs` 15/15、`tests/verify-settlement.mjs` 全部通过。
+- 新增临时验证 22 项通过：路径约束 17 项（`..` / 绝对路径 / UNC / 盘符 / 空串被拒，`.` 段与反斜杠正常归一，`isWithinDir` 边界与同级前缀判定）、静态断言 5 项（`dryRun` 早退位于锚点写盘之前、重复早退已删、改用 `Object.hasOwn`、字符白名单存在、不再裸用 `commands[command]`）。
+
 ## v1.6.5（2026-12-16 发布：修复审计 issue #3–#7，不改变既有功能逻辑）
 
 ### 修复
