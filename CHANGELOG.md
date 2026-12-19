@@ -2,7 +2,25 @@
 
 本文件随每次发布追加一条，记录该次推送的变更项。
 
-> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.6.7`）；下方各条目按时间倒序记录变更。
+> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.6.8`）；下方各条目按时间倒序记录变更。
+
+## v1.6.8（2026-12-20 发布：会话世界书筛选标签修复、预测命中规则对齐与性能优化）
+
+### 修复
+- **会话世界书「反选」失效**：`lib/client.js` 的 `matchTag` 在三态筛选重构后未再使用第 4 参数 `useInvert`，导致会话世界书条目及绑定区「已绑定 / 组合 / 可用世界书」四处反选全部无效；现恢复 `useInvert ? !m : m`（空标签仍不受反选影响）。
+- **「停用」筛选永远为空**：`lib/session-worldbook.js` 的 `boundWorldbookEntries()` 默认仍排除停用条目（注入/召回/上下文探测/Ext API 语义不变），新增 `options.includeDisabled`；`lib/index.js` 的 `worldbook/get` UI 响应传入 `{ includeDisabled: true }`，让停用条目可展示并被筛选/显示徽标，同时 `bound.entryCount` 仍只统计启用条目。
+- **强制注入筛显口径不一致**：会话世界书条目行内在当前选择「⚡强制注入」之外，对上一轮实际强制注入的条目补充「⚡前轮强制注入」徽标；停用条目的强制注入复选框禁用。
+- **预测世界书命中规则补齐**：`lib/official-worldbook.js` 输出条目级 `selective / selectiveLogic / caseSensitive / matchWholeWords`，并读取书名级 `case_sensitive / match_whole_words`；`lib/client.js` 的 `predictHit` 对齐 DSHT `worldbook-activation.js` 的主/次关键词逻辑、大小写、整词、单字中文边界与正则 key，无效正则按 DSHT 行为回退普通关键词匹配。
+- **文案与有效控件校正**：预测徽标与说明改为「实际召回仍受冷却/分组/预算等限制」；移除会话世界书页在互斥 chips 下无实际作用的「交集」复选框（保留互斥 chips + 反选）。
+
+### 变更
+- **预测命中性能优化**：每次渲染只对预测文本源执行一次 `toLocaleLowerCase()`；正则/中文边界/整词正则按渲染轮缓存；单条 `predictHit` 结果按条目对象缓存并在计数筛选、列表筛选、行内徽标间复用。500 条目 × 3 遍、1208 字符文本基准：约 `9.85 ms` → `2.67 ms/渲染`（约 3.7×）。
+- 临时/绑定条目实际注入 DSHT 时未携带 `selective`，因此对这些条目仍只按主关键词预测，与当前运行行为一致。
+
+### 验证
+- 发布前全部 `lib/**/*.js` 通过 `node --check`。
+- 回归测试：会话世界书筛选 15/15、预测命中 20/20、关键词冷却 20/20、记忆快照 11/11。
+- 路径场景检查 `scripts/verify-paths-scenarios.mjs` 与推送后三方一致性 `scripts/verify-consistency.py` 通过。
 
 ## v1.6.7（2026-12-17 发布：声明 DSH 0.3 兼容性，并补齐 1.6.6 发布同步）
 
