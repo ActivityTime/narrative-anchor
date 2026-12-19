@@ -39,7 +39,8 @@ DSH-Tavern 插件：把每轮剧情沉淀为**大纲路线 + 当前状态 + 多�
   判断条目是否已在上下文中、更新条目。
 - **世界书组合**（`worldbook-combos.js`）：把多个世界书打包成组合，支持全局自动绑定。
 - **人格**（`persona.js` / `persona-mask.js`）：结算人格预设的保存、应用、生成条目。
-- **快捷输入**（`quick-inputs.js`）：输入模板；界面上有独立的侧边栏 tab，
+- **快捷输入**（`quick-inputs.js`）：输入模板；管理页支持搜索、按勾选状态筛选与批量勾选，
+  只有勾选的模板会出现在输入框上方的快捷弹出框；界面上有独立的侧边栏 tab，
   并在输入框上方官方按钮行注入「快捷输入」按钮。
 - **前台帧剥离**（`llm/stream` 中间件，v1.2.4）：游玩正文请求拦截开关——
   开启后剥离**前台帧**（当前状态 / 写作规则 / 现场 / 文风联想 / 抗八股等每轮重生成的动态段）
@@ -277,7 +278,7 @@ narrative-anchor:
   `branch/bind`、`branch/unbind`、`branch/sync`、`branch/merge`、`branch/rename`、
   `branch/inspectSessions`、`branch/injectGreeting`
 - **人格**：`persona/list`、`persona/save`、`persona/delete`、`persona/apply`、`persona/genEntry`
-- **快捷输入**：`quickinput/list`、`quickinput/save`、`quickinput/delete`
+- **快捷输入**：`quickinput/list`、`quickinput/save`、`quickinput/setVisible`、`quickinput/delete`
 - **预设**：`preset/list`、`preset/addEntry`
 
 ## 十一、客户端 UI
@@ -287,13 +288,16 @@ narrative-anchor:
 | tab | 说明 |
 |---|---|
 | 结算请求体（`narrative-anchor:request-log`，order 5） | 查看每轮结算请求体 |
-| 快捷输入（`narrative-anchor:quick-inputs`，order 6） | 管理输入模板 |
+| 快捷输入（`narrative-anchor:quick-inputs`，order 6） | 管理输入模板（搜索/状态筛选、勾选弹出框显示、批量全选） |
 | 会话世界书（`narrative-anchor:worldbook`，order 7） | 管理会话临时世界书 |
 | 叙事锚定状态（`narrative-anchor:status`，order 8） | 大纲路线 / 当前状态 / 多级记忆 |
 | 叙事锚定设置（`narrative-anchor:settings`，order 9） | 会话设置 + 全局设置 |
 
 此外：开始页注册分组（`tavernUi.registerStartGroup`），
 并在输入框上方官方按钮行注入「快捷输入」按钮。
+
+**快捷输入弹框显示勾选**：
+侧边栏「快捷输入」管理页中，每条模板前有复选框，只有勾选的模板会显示在输入框上方的「快捷输入」弹出框；未勾选模板仍保留在管理页，可随时重新勾选。管理页支持按名称/内容搜索、按「全部 / 已勾选 / 未勾选」筛选，以及用「全选当前筛选」快捷勾选/取消当前筛选结果。弹出框显示已勾选数量，列表过长时限制高度并滚动。数据保存在 `quick-inputs.json` 的 `visible` 字段；旧模板缺省视为勾选，保持兼容。
 
 **快捷输入面板 · 前台帧剥离开关**（v1.2.3 界面入口，v1.2.4 调整剥离范围）：
 在快捷输入面板（点击输入框上方的「快捷输入」按钮弹出）中，「管理模板」按钮的**左侧**
