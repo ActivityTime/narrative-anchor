@@ -2,7 +2,20 @@
 
 本文件随每次发布追加一条，记录该次推送的变更项。
 
-> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.6.9`）；下方各条目按时间倒序记录变更。
+> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.6.11`）；下方各条目按时间倒序记录变更。
+
+## v1.6.11（2026-12-21 发布：快捷输入面板新增后台结算开关）
+
+### 变更
+- **快捷输入面板新增「后台结算开关：开/关」**：位于「剔除前台帧」右侧；打开面板时读取 DSHT `getTavernSettings`，以 `backgroundTaskMinCharsEnabled===true && backgroundTaskMinChars===100000` 判定关闭态，并在按钮 tooltip 标明当前最小字数阈值与作用范围。
+- **复用 DSHT「后台任务最小字数限制」配置**：关闭时先将当前 `{ enabled, minChars }` 快照经 `setConfig` 存入 NA `global.json` 的 `backgroundSettleSwitchSaved`，再把 DSHT 全局设置临时改为 `backgroundTaskMinCharsEnabled=true`、`backgroundTaskMinChars=100000`（上限），使 DSHT 跳过自动后台结算与后台任务；重新开启时恢复原配置并清除快照（无快照则关闭最小字数限制）。仅调用 DSHT 公开设置接口，不修改 `tavern-plugin` 运行时。
+- **后端 `getConfig` / `setConfig`**：支持 `backgroundSettleSwitchSaved` 合法快照（布尔 + 1–100000 整数）读取、保存与清除。
+- **文档**：README 新增「快捷输入面板 · 后台结算开关」说明（开/关语义、快照保存与恢复、全局生效、手动触发不受影响）。
+- **回归**：`scripts/test-quick-inputs.mjs` 新增 5 条静态断言（共 29 项）。
+
+### 验证
+- 发布前 22 个 `lib/**/*.js` 全部通过 `node --check`；备份产物检查、`files` 白名单覆盖检查通过。
+- 回归测试：快捷输入 29/29、关键词冷却 20/20、记忆快照 11/11、预测命中 20/20、路径场景 A–E 全部通过。
 
 ## v1.6.10（2026-12-20 发布：快捷输入管理页尺寸与窄侧栏自适应修复）
 

@@ -310,6 +310,12 @@ narrative-anchor:
 - **关闭**：请求恢复原样，正文流正常运行。
 - **不影响前缀缓存**：只剥离拼在请求尾部的注入段（不在缓存前缀内），前置的 system / 常驻前缀 / 历史保持不动。
 
+**快捷输入面板 · 后台结算开关**（v1.6.11）：
+在「剔除前台帧」右侧新增「后台结算开关：开/关」，复用 DSHT 全局设置「后台任务最小字数限制」的 `backgroundTaskMinCharsEnabled` / `backgroundTaskMinChars`：
+- **开启**：恢复正常后台结算——若关闭前存在原配置快照则原样恢复（保留用户原来的最小字数阈值/启用状态），无快照则关闭最小字数限制。
+- **关闭**：先把当前 DSHT 最小字数配置保存到 NA 全局快照（`data/anchors/global.json` 的 `backgroundSettleSwitchSaved`），再临时设为 `backgroundTaskMinCharsEnabled=true`、`backgroundTaskMinChars=100000`（上限），让 DSHT 跳过自动后台结算与后台任务；再次开启时恢复原配置并清除快照。
+- **全局生效**：影响所有会话；仅修改 DSHT 公开设置，不修改 DSHT 运行时本体。手动触发与重试不受最小字数限制影响。
+
 ## 十二、许可
 
 MIT
