@@ -2,7 +2,16 @@
 
 本文件随每次发布追加一条，记录该次推送的变更项。
 
-> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.6.20`）；下方各条目按时间倒序记录变更。
+> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.6.21`）；下方各条目按时间倒序记录变更。
+
+## v1.6.21（2026-12-23 发布：后台新增已知情报初始冷却与工具读取冷却）
+
+### 新增
+- **后台新增 known_fact 默认冷却 5 轮**：`persistAnchorOnly` 对比提交前后 `known_facts`，仅对后台结算新增条目登记初始冷却；人工编辑已知情报不触发。新增配置 `worldbookNewFactCooldown`（默认 5，0 关闭）。
+- **世界书工具直接读取也进入冷却**：监听 `session/event` 的 `tool/result`，根据 `meta.worldbookRead.title` 匹配已知情报条目并登记冷却（沿用 `worldbookKeywordCooldown`，默认 10 轮）。
+- 冷却表支持每条记录独立轮数，关键词召回冷却逻辑不变。
+- **修改文件**：`lib/worldbook-keyword-cooldown.js`、`lib/settlement/official-v2.js`、`lib/index.js`、`scripts/test-wordbook-keyword-cooldown.mjs`。
+- **回归**：冷却测试 35/35，其余既有回归与语法检查全部通过。
 
 ## v1.6.20（2026-12-23 发布：已知情报冷却期不再注入 DSHT 世界书池）
 
