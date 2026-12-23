@@ -2,7 +2,17 @@
 
 本文件随每次发布追加一条，记录该次推送的变更项。
 
-> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.6.16`）；下方各条目按时间倒序记录变更。
+> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.6.17`）；下方各条目按时间倒序记录变更。
+
+## v1.6.17（2026-12-23 发布：当前状态页新增 MVU 托管开关）
+
+### 变更
+- **托管开关 UI**：当前状态页标题栏新增「托管」胶囊开关，展示 `托管中` / `未托管` / `不可用`，点击在 `external`（外部托管）与 `settlement`（NA 自动管理）间切换；非 MVU 卡禁用。
+- **服务端接口**：`getData` 返回 `mvuAvailable` 与 `mvuOwner`；`updateData` 支持 `data.current_state_owner` 切换，仅更新 MVU 变量 owner，不改写已有 `current_state`；命名空间未建时用变量/内置状态补齐。
+- **变量源头保护**：未编辑当前状态的其他面板保存（自由栏位、STM/LTM、已知情报等）先按变量唯一源头回填当前状态，避免旧文件值覆盖外部托管的最新变量。
+- **新增 helper**：`lib/mvu-public-state.js` 导出 `readMvuPublicOwner`、`setMvuPublicOwner`。
+- **修改文件**：`lib/mvu-public-state.js`、`lib/index.js`、`lib/client.js`、`README.md`、`package.json`。
+- **回归**：`scripts/test-mvu-public-state.mjs` 扩展至 67 条断言全部通过；现有当前状态注入 28、快捷输入 29、会话世界书筛选 15、`verify-turn-state` 全部通过。
 
 ## v1.6.16（2026-12-23 发布：MVU 公共当前状态改为变量唯一源头）
 
