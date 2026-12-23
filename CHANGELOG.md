@@ -2,7 +2,20 @@
 
 本文件随每次发布追加一条，记录该次推送的变更项。
 
-> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.6.15`）；下方各条目按时间倒序记录变更。
+> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.6.16`）；下方各条目按时间倒序记录变更。
+
+## v1.6.16（2026-12-23 发布：MVU 公共当前状态改为变量唯一源头）
+
+### 变更
+- **变量唯一源头**：`resolveCurrentState` 改为始终优先读取 `stat_data.narrative_anchor.current_state`，不再按 `current_state_owner` 过滤；`settlement` 与 `external` 模式下变量有值时都优先于 NA 版本化轮次存储与自持锚点文件。
+- **变量缺失才回退**：仅当非 MVU 卡、命名空间不存在或缺少 `current_state` 时，才回退 NA 版本化轮次存储 → 自持文件；新增 `resolveStoredCurrentState` 专供内部回退与结算写回使用。
+- **即时生效无需监听**：不注册任何变量变更事件、定时器或轮询；外部/其他程序修改变量后，下一次前台注入、后台快照、面板或 Ext API 读取立即采用新值。
+- **结算基线**：`official-v2.persistAnchorOnly` 以变量值为增量合并基线；`source=mvu && owner=external` 时仍忽略模型提交的 `current_state`。
+- **after 写回修正**：`settlement` 模式的 after 任务改用本轮刚落库的锚点/版本化状态写入变量（不再反读旧变量）；`external` 模式不覆盖变量，只补齐内置回退记录。
+- **面板展示**：`getData` 识别 `source: 'mvu'`，同步展示变量当前状态。
+- **STM / LTM 时间地点同步**：新 STM 的 `time/location` 由 `current_state` 自动填充，变量优先后自动采用变量时间地点；`external` 模式忽略模型提交的 `current_state`，`settlement` 模式未提交字段由变量基线兜底。LTM 树节点无独立时间地点字段（摘要由 STM 快照生成）；历史 STM/LTM 保持历史记录不重写。
+- **修改文件**：`lib/turn-state.js`、`lib/settlement/official-v2.js`、`lib/index.js`、`lib/mvu-public-state.js`、`README.md`、`package.json`。
+- **回归**：新增/更新 `scripts/test-mvu-public-state.mjs` 至 50 条断言全部通过（含 4 条 STM/LTM 时间地点联动断言）；`verify-turn-state` 全部通过；当前状态注入 28、快捷输入 29、会话世界书筛选 15、关键词冷却 20、记忆快照 11、预测命中 20 全部通过。
 
 ## v1.6.15（2026-12-23 发布：MVU 公共当前状态变量与外部维护模式）
 

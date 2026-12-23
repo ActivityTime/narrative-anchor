@@ -324,7 +324,7 @@ narrative-anchor:
 - **按会话保存**：配置存于锚点 `meta.settings.currentStateInject`（`{ foreground, background, fields: { <字段>: { foreground, background } } }`），默认全部开启；旧数据没有该字段时行为与原版一致。前台关闭某字段时该字段在正文上下文中省略；后台关闭某字段时结算快照中不输出该行，未填写提醒也会跳过该字段。
 - **注入文本字段名**（v1.6.14）：前后台注入的字段行分别使用「主要环境:」「关键物品:」，仅调整展示文案，底层字段 key（`environment` / `items`）、开关配置与其余内容不变。
 
-## 十二、MVU 公共当前状态变量（外部维护，v1.6.15）
+## 十二、MVU 公共当前状态变量（唯一源头，v1.6.15 / v1.6.16）
 
 对 MVU 卡，插件在消息变量 `stat_data` 下公开一个嵌套对象，供外部程序读取或接管「当前状态」：
 
@@ -349,12 +349,14 @@ narrative-anchor:
 ```
 
 - **可见性**：`narrative_anchor` 通过 `registerMvuController` 标记为 `codeOnly`（`llm: false, code: true`）并加入 `foregroundHidden`；官方后台 MVU 结算与前台正文提示都不会自动收到该对象或其更新提示，其他变量不受影响。对象本身对所有程序/脚本完全可见，可自由读写。
+- **变量唯一源头（v1.6.16）**：只要 MVU 变量中 `stat_data.narrative_anchor.current_state` 存在，NA 的所有读取链路（前台注入、后台结算快照与增量合并基线、面板、Ext API）都优先采用变量值；**只有变量不存在或没有 `current_state` 时**，才回退 NA 的版本化轮次存储 → 自持锚点文件。不注册变量监听或轮询，变量被外部或其它程序修改后，下一次读取立即生效。
 - **`current_state_owner` 语义**：
-  - `settlement`（默认；字段缺失或非法值也按此处理）：由 NA 后台结算维护当前状态；每轮结算的 `after` 阶段把 NA 生效中的当前状态镜像回该对象。
-  - `external`：外部维护。NA 后台结算忽略模型提交的 `current_state`（记忆 / 自由栏位等其他字段照常处理），并以该对象中的 `current_state` 作为生效状态；前台注入、后台快照、面板、Ext API 与版本化轮次读取都会采用它。
-- **外部修改**：通过公开变量接口（如 `setVariables`）写入最新已落定轮的完整 `variables` 时，请保留其他变量并设置 `stat_data.narrative_anchor.current_state`；把 `current_state_owner` 设为 `external` 即由外部接管。NA 的结算 after 同步不会覆盖外部维护对象。
-- **NA 侧修改**：从面板或 Ext API（`state.patch`）主动修改当前状态时，新值会同步回该 MVU 对象，并保留现有 owner（`external` 不会被自动改回 `settlement`）。
-- **兼容性**：非 MVU 卡（无 `stat_data`）自动跳过该同步；原有当前状态注入开关、版本化读取与后台结算流程保持不变。
+  - `settlement`（默认；字段缺失或非法值也按此处理）：NA 后台结算维护当前状态；结算落库后由 after 任务把本轮新状态写回该对象（写回源取刚落库的内置状态，不反读旧变量）。
+  - `external`：外部维护。NA 后台结算忽略模型提交的 `current_state`（记忆 / 自由栏位等其他字段照常处理），且 after 不覆盖变量，只把变量值补齐到内置记录作为回退。
+- **外部修改**：通过公开变量接口（如 `setVariables`）写入最新已落定轮的完整 `variables` 时，保留其他变量并修改 `stat_data.narrative_anchor.current_state` 即可；无论 owner 值如何，NA 下一次读取都会以变量为准。把 `current_state_owner` 设为 `external` 可防止后台结算覆盖外部维护的状态。
+- **NA 侧修改**：从面板或 Ext API（`state.patch`）主动修改当前状态时，新值会写入内置记录并同步回该 MVU 对象，同时保留现有 owner（`external` 不会被自动改回 `settlement`）。
+- **STM / LTM 时间地点**：每轮新写入的 STM 由程序自动用 `current_state.time` / `current_state.location` 填充，变量优先后会同步采用变量里的时间地点；模型未提交时间地点时保留变量基线。LTM 树节点没有独立 `time/location` 字段，其摘要基于 STM 快照生成；已有历史 STM/LTM 保持历史记录，不随当前状态改动重写。
+- **兼容性**：非 MVU 卡（无 `stat_data`）或变量中尚无 `current_state` 时，保持原有版本化轮次读取与文件回退逻辑；原有当前状态注入开关与后台结算流程不变。
 
 ## 十三、许可
 
