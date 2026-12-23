@@ -2,7 +2,21 @@
 
 本文件随每次发布追加一条，记录该次推送的变更项。
 
-> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.6.14`）；下方各条目按时间倒序记录变更。
+> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.6.15`）；下方各条目按时间倒序记录变更。
+
+## v1.6.15（2026-12-23 发布：MVU 公共当前状态变量与外部维护模式）
+
+### 变更
+- **新增 MVU 公共当前状态变量**：在 MVU 卡的消息变量 `stat_data.narrative_anchor` 下公开 `current_state`（字段与 NA 当前状态一致）与 `current_state_owner`（默认 `settlement`）。
+- **隐藏与权限**：通过 `registerMvuController` 将命名空间标记为 `codeOnly`（`llm:false, code:true`）并加入 `foregroundHidden`；官方后台 MVU 结算不投影该对象，前台正文与变量更新提示也不注入，其他变量不受影响。
+- **外部维护模式**：当 `current_state_owner` 为 `external` 时，NA 后台结算忽略模型提交的 `current_state`（其他锚点字段照常合并），并以该对象中的 `current_state` 作为生效状态；前台注入、后台快照、面板、Ext API 与版本化轮次读取均采用它。
+- **同步策略**：新增 `mvu-public-state-sync`（settlement after 任务）—— `external` 模式下把 MVU 外部状态回写 NA 锚点文件与按轮存储且不覆盖 MVU；`settlement` 模式下把 NA 生效当前状态镜像回 MVU 对象。面板/Ext API 主动修改当前状态后会同步回该对象并保留现有 owner；非 MVU 卡与锚点总开关关闭时跳过。
+- **新增模块**：`lib/mvu-public-state.js`；修改 `lib/turn-state.js`、`lib/settlement/official-v2.js`、`lib/index.js`、`lib/ext-api.js`、`README.md`。
+- **回归**：新增开发回归 `scripts/test-mvu-public-state.mjs`（41 条断言）；既有当前状态注入 28、快捷输入 29、会话世界书筛选 15、关键词冷却 20、记忆快照 11、预测命中 20、turn-state 回归全部通过。
+
+### 验证
+- 发布前 24 个 `lib/**/*.js` + `bin` 全部通过 `node --check`；`files` 白名单覆盖、无备份文件混入、路径场景 A–E 全部通过。
+- 使用当前 DSHT 域函数验证：后台 `pruneVariablesForSettlement` 裁剪 `narrative_anchor` 且保留普通变量；前台隐藏/更新隐藏生效且普通路径可见。
 
 ## v1.6.14（2026-12-23 发布：当前状态注入字段名调整）
 
