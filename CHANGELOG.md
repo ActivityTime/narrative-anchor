@@ -2,7 +2,20 @@
 
 本文件随每次发布追加一条，记录该次推送的变更项。
 
-> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.6.22`）；下方各条目按时间倒序记录变更。
+> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.6.23`）；下方各条目按时间倒序记录变更。
+
+## v1.6.23（2026-12-31 发布：严格校验 narrative_anchor_submit 提交结构，修复记忆静默丢失）
+
+### 修复
+- **后台结算返回 accepted:true 但 memory/known_facts 全部未落盘**：
+  - 根因：模型将 `memory`（及顶层 `known_facts`）以 `JSON.stringify` 后的字符串提交；`normalizeAnchorSubmission` 中 `object(data.memory)` 对字符串返回 `{}`，`Array.isArray(data.known_facts)` 对字符串返回 false，导致 `memory` / `known_facts` 被静默丢弃，而工具仍返回 `{ok:true, accepted:true}`，随后锚点只有 `current_state` 被写入。
+  - 修复（`lib/settlement/strategies.js`）：新增 `validateAnchorSubmissionShape()`，在提交处理入口校验根参数与 `current_state`、`memory`、`memory.stm`、`memory.known_facts`、`memory.ltm_leaf`、`memory.ltm_merge`、顶层 `known_facts`、`free_slots`、`free_slots.list` 的 JSON 容器类型；非法结构（如字符串化的对象/数组、数组元素非对象）返回 `{ok:false, retryable:true, error:'提交格式非法：...'}`，明确要求模型按 schema 修正后重新调用 `narrative_anchor_submit`。
+  - 校验失败时不设置 `submitted`、`isComplete()` 保持 false，`exec.concludeTurn()` 不触发，后台 Agent 循环可继续由模型纠正重交。
+  - 不做字符串化 JSON 的兼容解析（非法格式一律报错要求模型纠正）。
+
+### 验证
+- `node --check lib/settlement/strategies.js` 通过。
+- 新增 `tests/test-submit-shape-validation.mjs`：22/22 通过（字符串化 memory/known_facts/stm/ltm_leaf/current_state/free_slots/根参数均被拒绝、错误要求重新调用、校验失败不标记完成、纠正为合法对象后接受并完成、空对象与顶层合法 known_facts 数组仍被接受）。
 
 ## v1.6.22（2026-12-30 发布：适配 DSH 0.3 的 AgentModel 模型选择，修复后台结算失败）
 
