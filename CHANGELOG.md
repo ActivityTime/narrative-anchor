@@ -2,7 +2,20 @@
 
 本文件随每次发布追加一条，记录该次推送的变更项。
 
-> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.6.21`）；下方各条目按时间倒序记录变更。
+> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.6.22`）；下方各条目按时间倒序记录变更。
+
+## v1.6.22（2026-12-30 发布：适配 DSH 0.3 的 AgentModel 模型选择，修复后台结算失败）
+
+### 修复
+- **后台结算子 Agent 在 DSH 0.3.0-rc.3 报错**：运行时报 `agent/request proposed 'bailu/bailu-2.7-free' after step preparation fixed 'ark-agent-plan-use/deepseek-v4-flash'; use agent.model.select() before step preparation`，导致 `na-background-*` 本轮结算失败。
+- **根因**：DSH 0.2.2+ 在步骤准备阶段先固定本轮模型，不再允许在 `agent/request` 中改写 provider/model；NA 的 `installModelSelection` 仍通过 `agent/request` 钩子覆盖模型，和步骤准备固定的模型冲突。
+- **修复**（`lib/settlement/official-v2.js`）：
+  - 新增 `applyResidentModelSelection()`：宿主提供 `agent.model.select()` 时，在创建/恢复后以及每次 `followup()`（步骤准备）前记录本轮后台模型选择（`provider`/`model`/`reasoningEffort`），对齐宿主 `applyAgentModelSelection()` 用法。
+  - 新宿主不再安装旧的 `agent/request` 改模型钩子；仅当宿主没有 `agent.model.select`（老版本）时才回退安装旧 `installModelSelection`（且只装一次）。
+
+### 验证
+- `node --check lib/settlement/official-v2.js` 通过。
+- 对照宿主 `tavern-plugin/lib/domain/session-model-selection.js`（`applyAgentModelSelection`）与 `background-agent-sessions.js` 的调用时机（创建/恢复后 + 每次后台任务前）逐项对齐。
 
 ## v1.6.21（2026-12-23 发布：后台新增已知情报初始冷却与工具读取冷却）
 
