@@ -2,7 +2,17 @@
 
 本文件随每次发布追加一条，记录该次推送的变更项。
 
-> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.6.24`）；下方各条目按时间倒序记录变更。
+> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.6.25`）；下方各条目按时间倒序记录变更。
+
+## v1.6.25（2026-12-31 发布：排队结算实时读取模型，新增 NA 独立结算手动重跑入口）
+
+### 修复
+- **排队期间后台模型配置变化不生效**（`lib/settlement/official-v2.js`）：`settle` 原先在进入串行队列前读取 `tavern.backgroundModel` 与 per-chat `reasoningEffort`；当常驻结算子 Agent 卡住、后续轮次排队时，队列中的结算继续沿用入队时刻的模型快照（实测：会话配置已改为 `bailu-2.9-preview`，请求记录仍为 `bailu-2.7-free`）。改为在真正轮到本轮执行时读取模型与 `reasoningEffort`，再调用 `ensureResident` / `applyResidentModelSelection`。
+- **DSHT「重试结算」不触发 NA 独立结算**（`lib/index.js`）：NA 独立结算注册为 `after` 阶段插件任务，宿主按 `plugin-task` 记录；宿主 `retrySettlement` 只接受失败的后台 `settlement` 或 MVU 重投，且 `phasesRan` 会对同进程同正文版本的 after 任务去重。将独立结算逻辑抽为 `runIndependentSettlement`，并新增手动任务 `independent-settlement-retry`（标题「叙事锚定独立结算（重跑）」），可在 DSHT 插件任务面板对当前最新已结算正文重跑；已有锚点提交时仍自动跳过。
+
+### 验证
+- `node --check lib/index.js`、`node --check lib/settlement/official-v2.js` 通过。
+- `test-submit-shape-validation.mjs` 29/29、`test-submit-failure-guard.mjs` 15/15、`test-memory-snapshot.mjs` 11/11、`test-wordbook-keyword-cooldown.mjs` 35/35、`verify-turn-state.mjs` 场景 1-8 全部通过。
 
 ## v1.6.24（2026-12-31 发布：修复 ltm_leaf 前置条件死循环与后台提交无限重试）
 
