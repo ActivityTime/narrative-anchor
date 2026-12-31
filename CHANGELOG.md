@@ -2,7 +2,23 @@
 
 本文件随每次发布追加一条，记录该次推送的变更项。
 
-> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.6.23`）；下方各条目按时间倒序记录变更。
+> 说明：自 `v1.0.0` 起版本号已统一为语义化版本（当前 `1.6.24`）；下方各条目按时间倒序记录变更。
+
+## v1.6.24（2026-12-31 发布：修复 ltm_leaf 前置条件死循环与后台提交无限重试）
+
+### 修复
+- **未合并 STM 不足时提交 ltm_leaf 导致后台结算死循环**（`lib/settlement/strategies.js`）：
+  - 现象：会话只有 1 条未合并 STM（下标 0），模型反复提交 `memory.ltm_leaf.stm_indices=[0]`；校验按“至少要 6 条”报错并提示“当前可用的未合并下标（从头取）：0”，条件不可能满足，模型原地重试 59+ 次。
+  - 修复：在 `ltm_leaf` 校验入口增加前置判断——未合并 STM 不足 6 条时直接返回可重试错误，明确告知“当前未合并 STM 只有 N 条（不足 6 条），本轮不要提交 memory.ltm_leaf，请删除该字段后重新调用 narrative_anchor_submit 提交其余内容”，不再要求模型凑够 6 条。
+- **后台结算单轮提交失败无上限导致无限循环**（`lib/settlement/official-v2.js`）：
+  - 新增导出常量 `MAX_SUBMIT_FAILURES = 5` 与 `recordSubmitOutcome(active, resultText, maxFailures)`：`narrative_anchor_submit` 连续返回 `ok:false` 时累计失败次数，成功则归零；达到上限后返回 `retryable:false` 的终止错误并调用 `exec.concludeTurn()` 结束本轮循环，随后 `settle` 因未完成抛错退回官方结算。
+  - 结算状态加入 `submitFailures: 0` 计数。
+
+### 验证
+- `node --check lib/settlement/strategies.js`、`node --check lib/settlement/official-v2.js` 通过。
+- `tests/test-submit-shape-validation.mjs` 29/29 通过（新增：STM 为 1 条/0 条时 `ltm_leaf` 被前置拒绝且提示删除、不再要求凑 6 条；删除后重交被接受并完成）。
+- 新增 `tests/test-submit-failure-guard.mjs`：15/15 通过（连续失败 5 次熔断、成功重置、非 JSON/无布尔 ok 不计数、自定义上限）。
+- 既有回归全部通过。
 
 ## v1.6.23（2026-12-31 发布：严格校验 narrative_anchor_submit 提交结构，修复记忆静默丢失）
 

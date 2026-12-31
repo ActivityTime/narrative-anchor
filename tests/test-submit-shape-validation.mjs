@@ -140,5 +140,49 @@ function isShapeRejected(res) {
   check('顶层合法 known_facts 被归位到 memory', Array.isArray(s.result().anchor?.memory?.known_facts) && s.result().anchor.memory.known_facts.length === 1)
 }
 
+// 12) 未合并 STM 不足 6 条时提交 ltm_leaf：提示删除 ltm_leaf，而不是要求凑够 6 条
+{
+  const anchorWithOneStm = {
+    memory: {
+      stm: [{ title: '转校生到校初问候', summary: '已有的一条 STM', merged_into: null }],
+      known_facts: [],
+      ltm_tree: { nodes: {}, roots: [] }
+    },
+    meta: { settings: {} }
+  }
+  const s = createAnchorStrategy({ snapshot: { sessionId: 'chat-test-shape-ltm-leaf', narrativeAnchor: anchorWithOneStm } })
+  const res = await submit(s, {
+    current_state: { location: '保健室' },
+    memory: {
+      stm: [{ title: '多人义务指导开始', summary: '本轮事件' }],
+      ltm_leaf: { title: '多人义务指导开始', summary: '合并摘要', keywords: ['露娜'], stm_indices: [0] }
+    }
+  })
+  check('STM 不足 6 条时 ltm_leaf 被拒绝', res.ok === false && res.retryable === true, res.error || '')
+  check('错误告知当前仅 1 条并明确不要提交 ltm_leaf', /未合并 STM 只有 1 条/.test(res.error || '') && /不要提交 memory\.ltm_leaf/.test(res.error || '') && /删除 memory\.ltm_leaf/.test(res.error || ''), res.error || '')
+  check('错误不再要求凑 6 条', !/请一次合并至少 6 条/.test(res.error || ''))
+  check('被拒后策略未完成', s.isComplete() === false)
+
+  const fixed = await submit(s, {
+    current_state: { location: '保健室' },
+    memory: { stm: [{ title: '多人义务指导开始', summary: '本轮事件' }] }
+  })
+  check('删除 ltm_leaf 后重交被接受', fixed.ok === true && fixed.accepted === true, JSON.stringify(fixed))
+  check('删除 ltm_leaf 后策略完成', s.isComplete() === true)
+}
+
+// 13) 未合并 STM 为 0 条时提交 ltm_leaf 也应被前置拒绝
+{
+  const anchorEmpty = {
+    memory: { stm: [], known_facts: [], ltm_tree: { nodes: {}, roots: [] } },
+    meta: { settings: {} }
+  }
+  const s = createAnchorStrategy({ snapshot: { sessionId: 'chat-test-shape-ltm-leaf-empty', narrativeAnchor: anchorEmpty } })
+  const res = await submit(s, {
+    memory: { ltm_leaf: { title: '空合并', summary: '无可用 STM', keywords: [], stm_indices: [0] } }
+  })
+  check('STM 为 0 条时 ltm_leaf 被拒绝并提示 0 条', res.ok === false && res.retryable === true && /未合并 STM 只有 0 条/.test(res.error || ''), res.error || '')
+}
+
 console.log(`\n${failures === 0 ? '全部通过' : failures + ' 项失败'}`)
 process.exit(failures ? 1 : 0)
